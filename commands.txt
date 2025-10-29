@@ -1,0 +1,19 @@
+curl -sS "http://127.0.0.1:8000/generate"   -H "Content-Type: application/json"   -d '{"filenames": ["AB202307A-CI__PO.pdf", "AB202307A-PL__PO.pdf"]}'
+
+
+curl -sS "http://127.0.0.1:8000/generate" \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: 5613881f7519572d47838c1f88c48edb716ee8bbed8cf4df3bb573d7cde3e8f0" \
+  -d '{"filenames": ["AB202307A-CI__PO.pdf", "AB202307A-PL__PO.pdf"]}'
+
+
+curl -sS "https://49a7fd3cf16e.ngrok-free.app/generate" \
+  -H "Content-Type: application/json" \
+  -H "x-api-key: 5613881f7519572d47838c1f88c48edb716ee8bbed8cf4df3bb573d7cde3e8f0" \
+  -d '{"filenames": ["AB202307A-CI__PO.pdf", "AB202307A-PL__PO.pdf"]}'
+
+
+ngrok http 8000 --log=stdout --log-level=debug
+
+
+postgresql+psycopg2://postgres:100Kilatashaci!!@localhost:5432/postgres
