@@ -1,9 +1,11 @@
 import os
+import re
 import json
 import secrets
 from dotenv import load_dotenv
+from sqlalchemy import func
 from openai import OpenAI
-from helpers import add_position
+from helpers import add_position, sanity_check
 from s3_utils import generate_presigned_get_url
 from schemas import FileRequest, ShipmentItemFields
 from database import SessionLocal
@@ -49,9 +51,16 @@ async def construct_positions(req: FileRequest) -> str:
         data = json.loads(response)
         # if(data["invoice"]['items'].length != data["packing_list"]['items'].length)
            # something went wrong
+        
+        print("RANGE: ", range(len(data["invoice"]['items'])))
 
         for i in range(len(data["invoice"]['items'])):
             print("INDEX: ", i)
+            data["packing_list"]['items'][i]['NET_WEIGHT'] = float(re.sub(r"[^0-9.\-]", "", str(data["packing_list"]['items'][i]['NET_WEIGHT'])))
+            data["packing_list"]['items'][i]['GROSS_WEIGHT'] = float(re.sub(r"[^0-9.\-]", "", str(data["packing_list"]['items'][i]['GROSS_WEIGHT'])))
+            data["packing_list"]['items'][i]['BOXES'] = int(re.sub(r"[^0-9.\-]", "", str(data["packing_list"]['items'][i]['BOXES'])))
+            data["invoice"]['items'][i]['VALUE'] = float(re.sub(r"[^0-9.\-]", "", str(data["invoice"]['items'][i]['VALUE'])))
+
             item_data = {**data["invoice"]['items'][i], **data["packing_list"]['items'][i]}
             print("ITEM DATA: ", item_data)
             item_metadata = {
@@ -60,19 +69,29 @@ async def construct_positions(req: FileRequest) -> str:
                 "BOXES": data["packing_list"]['items'][i]['BOXES'],
                 "VALUE": data["invoice"]['items'][i]['VALUE']
             }
-
+            
+            print("ITEM META_DATA: ", item_metadata)
             res = None
-            hs_code = ""
-            for key, value in item_data.items():
-                res = db.query(CustomsCatalog).filter(CustomsCatalog.Artikel_ASIN == str(value)).first()
-                if res:
-                    hs_code = str(res.Zolltarifnummer)
-                    item_metadata["SKU"] = str(res.Artikel_ASIN)
-                    print(key, value, hs_code)
-                    if(hs_code!=""):
-                        add_position(positions, hs_code, item_metadata)
-                    break
+            hs_code = item_data["HS_CODE"] if "HS_CODE" in item_data else None
+            print("HS_CODE: ", hs_code)
+            if hs_code: add_position(positions, hs_code, item_metadata)
+            # We haven't found the hs code in the docs nor in the email,
+            # then we check in the database
+            else:
+                for key, value in item_data.items():
+                    print("\n AAAAA>>>> ", key, value)
+                    res = db.query(CustomsCatalog).filter(
+                        func.replace(func.replace(CustomsCatalog.Artikel_ASIN, ' ', ''), '\n', '') == re.sub(r"\s+", "", str(value))).first()
+                    if res:
+                        hs_code = str(res.Zolltarifnummer)
+                        item_metadata["SKU"] = str(res.Artikel_ASIN)
+                        print("\n BBBBB>>>> ", key, value, hs_code, str(value))
+                        if(hs_code!=""):
+                            add_position(positions, hs_code, item_metadata)
+                        break
             # for loop end
+        if not sanity_check(positions, data):
+            raise ValueError("Sanity check failed: positions and extracted_doc totals mismatch")
         
         # else throw err
         print("POSITIONS: ", positions)

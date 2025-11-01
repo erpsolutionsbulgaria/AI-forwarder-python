@@ -6,7 +6,8 @@ Do not include any other additional text. Represent it as as an object with 2 fi
 for the invoice and one for the packing list.
 
 Use OCR method only. Be aware that the data might be in tables and the data in each cell
-might be on multiple lines.
+might be on multiple lines. If an information about the HS Code is present,
+include it in the result. Include data only about products.
 
 Make sure that the object you are returning is a valid Python Dictionary
 in the following format plus adding the fields in capitals:
@@ -17,7 +18,8 @@ in the following format plus adding the fields in capitals:
       ...,
       ...,
       ...,
-      VALUE: ...
+      VALUE: ...,
+      HS_CODE?: ...
     }],
   },
   "packing_list": {
@@ -28,6 +30,17 @@ in the following format plus adding the fields in capitals:
       NET_WEIGHT: ...,
       GROSS_WEIGHT: ...,
       BOXES: ...,
+      HS_CODE?: ...
     }]
   }
+}
+
+If you are missing any of the 4 parameters - BOXES, NET_WEIGHT, GROSS_WEIGHT, VALUE
+then return me the following object with an error message on error_message. Also,
+give me a polite explanation of what is missing, in terms of what we would say to the client of what is missing from the
+document, not a technical error description. Be polite. That should be in {client_error_message}
+
+{
+  "error": "{error_message}",
+  "client_error_message": "{client_error_message}"
 }
